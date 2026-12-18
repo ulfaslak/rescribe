@@ -64,7 +64,6 @@ async function shoot(loc: Locator, file: string): Promise<void> {
 interface Seen {
   /** The running step's label in the row, the phase, the headline in the tab. */
   key: string;
-  rowStep: string;
   rowCount: string;
   tabHeadline: string;
   tabStep: string;
@@ -110,6 +109,20 @@ test("the three views show the job as steps in the human's words, in order, with
   const row = page.locator(`.recording-item[data-id="${id}"]`);
   const widget = row.locator('.progress');
   const widgetSel = `.recording-item[data-id="${id}"] .progress`;
+  // A short step can start and finish between two polls while Playwright takes screenshots.
+  // Watch the persistent list, since the app replaces the row itself during transcription.
+  const rowHistory = await page.evaluateHandle((sel) => {
+    const labels: string[] = [];
+    const observer = new MutationObserver(() => {
+      const label = document.querySelector(`${sel} .step.running .step-label`)?.textContent;
+      if (label && label !== labels.at(-1)) labels.push(label);
+    });
+    observer.observe(document.querySelector('#recordings-list')!, {
+      childList: true,
+      subtree: true,
+    });
+    return { labels, observer };
+  }, widgetSel);
   await page.evaluate(
     (id) =>
       void (
@@ -119,7 +132,6 @@ test("the three views show the job as steps in the human's words, in order, with
   );
 
   const seen: Seen[] = [];
-  const states: string[] = [];
   let shots = 0;
   const deadline = Date.now() + 10 * 60_000;
   let status = 'transcribing';
@@ -146,11 +158,10 @@ test("the three views show the job as steps in the human's words, in order, with
       expect(t, `implementation word in: ${t}`).not.toMatch(FORBIDDEN);
     const rowCount = (rowText.match(/step \d+ of (\d+)/) ?? [])[1] ?? '';
     const tabStep = await text(tab, '#steps .step.running .step-label');
-    // A state is a phase and a running step; a download's bytes or a share ticking are not one.
-    const key = `${phase}|${rowStep}|${rowStep ? '' : line}`;
-    if (rowStep) states.push(rowStep);
+    // The tab polls independently. Its headline can change while the row stays on one step.
+    const key = `${phase}|${rowStep}|${rowStep ? '' : line}|${tabHeadline}|${tabStep}`;
     if (seen.at(-1)?.key !== key) {
-      seen.push({ key, rowStep, rowCount, tabHeadline, tabStep });
+      seen.push({ key, rowCount, tabHeadline, tabStep });
       const name = `${String(++shots).padStart(2, '0')}-${slug(`${phase} ${rowStep || line}`)}`;
       console.log(
         `[progress] ${name}: row="${rowText.replace(/\n/g, ' | ')}" line="${line}" tab="${tabHeadline}"`,
@@ -175,14 +186,18 @@ test("the three views show the job as steps in the human's words, in order, with
   const counts = new Set(seen.map((s) => s.rowCount).filter(Boolean));
   expect([...counts], JSON.stringify(seen)).toHaveLength(1);
   // The microphone, then the call, both as steps of their own, in the pipeline's order.
-  const order = states.filter((s, i) => i === 0 || states[i - 1] !== s);
+  const order = await rowHistory.evaluate(({ labels, observer }) => {
+    observer.disconnect();
+    return labels;
+  });
+  await rowHistory.dispose();
   const mic = order.indexOf('Ulf’s microphone');
   const call = order.indexOf('The call');
   expect(mic, JSON.stringify(order)).toBeGreaterThanOrEqual(0);
   expect(call, JSON.stringify(order)).toBeGreaterThan(mic);
   // The row and the processing tab name the same steps: every step the tab showed as running,
   // the row did too, under the same label.
-  const rowSteps = new Set(seen.map((s) => s.rowStep).filter(Boolean));
+  const rowSteps = new Set(order);
   for (const s of seen) if (s.tabStep) expect(rowSteps.has(s.tabStep), s.tabStep).toBe(true);
   // The tab's headline followed the channels by the human's name and "the call".
   const headlines = seen.map((s) => s.tabHeadline);
