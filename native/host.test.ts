@@ -47,6 +47,9 @@ const env = {
   RESCRIBE_HOME: home,
   RESCRIBE_RUNNERS: runners,
   RESCRIBE_NOTIFY: '0',
+  OPENAI_API_KEY: 'test',
+  CODEX_API_KEY: 'test',
+  CODEX_THREAD_ID: 'parent',
   ANTHROPIC_API_KEY: 'sk-ant-must-not-reach-a-routine',
 };
 
@@ -328,7 +331,7 @@ test('runs a workflow on the recording, outside the host: its runner, its folder
     readFileSync(path.join(runDir, 'runner', 'run.sh'), 'utf8').includes('Echoed'),
     true,
   );
-  // Copies of the recording's files for Claude Code to read.
+  // Copies of the recording's files for Codex to read.
   const inbox = path.join(runDir, 'recording');
   assert.equal(readFileSync(path.join(inbox, 'transcript.md'), 'utf8'), '# A call\n');
   assert.ok(existsSync(path.join(inbox, 'meta.json')));
@@ -347,7 +350,7 @@ test('runs a workflow on the recording, outside the host: its runner, its folder
   assert.match(seen, new RegExp(`^RESCRIBE_FOLDER=${realpathSync(notes)}$`, 'm'));
   assert.match(seen, /^RESCRIBE_WORKFLOW=Echo$/m);
   assert.match(seen, /^RESCRIBE_TITLE=A call$/m);
-  assert.doesNotMatch(seen, /ANTHROPIC_API_KEY/);
+  assert.doesNotMatch(seen, /ANTHROPIC_API_KEY|OPENAI_API_KEY|CODEX_API_KEY|CODEX_THREAD_ID/);
   assert.match(seen, /^PATH=.*\/\.local\/bin:\/opt\/homebrew\/bin:/m);
 });
 

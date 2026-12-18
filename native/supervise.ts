@@ -63,7 +63,7 @@ function finish(patch: Partial<StoredStatus>): void {
 const out = openSync(log, 'a');
 const child = spawn(spec.script, [], {
   cwd: path.dirname(spec.script),
-  // Its own process group, so a timeout stops everything it started (claude and its tools too).
+  // Its own process group, so a timeout stops everything it started (including Codex).
   detached: true,
   stdio: ['ignore', out, out],
   env: routineEnv(process.env, {

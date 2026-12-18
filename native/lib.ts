@@ -75,11 +75,8 @@ export function isRunId(s: string): boolean {
 /**
  * The environment a routine runs in: the browser's, which is launchd's (a minimal PATH), with the
  * human's tool directories in front, and without what would change who pays or what runs.
- * `ANTHROPIC_API_KEY` goes: with it set, `claude` bills that key instead of the human's
- * subscription, and the human's keys are never to be spent by an automation. The variables a
- * Claude Code session and tmux set go too, so a run started from inside one (a test, a terminal)
- * behaves as one started by the browser: the human's hooks key on `TMUX_PANE` and would mark
- * the window of whoever started it.
+ * Drop provider credentials, CLI overrides, parent sessions and tmux markers. A workflow uses
+ * the local ChatGPT login and must not inherit another session's tools or billing settings.
  */
 const DROPPED = new Set(['ANTHROPIC_API_KEY', 'CLAUDECODE', 'TMUX', 'TMUX_PANE']);
 
@@ -90,7 +87,7 @@ export function routineEnv(
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(base)) {
     if (v === undefined) continue;
-    if (DROPPED.has(k) || k.startsWith('CLAUDE_CODE_')) continue;
+    if (DROPPED.has(k) || /^(CLAUDE_CODE|OPENAI|CODEX)_/.test(k)) continue;
     env[k] = v;
   }
   const home = env['HOME'] ?? homedir();

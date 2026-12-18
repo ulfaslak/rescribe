@@ -1,6 +1,6 @@
 // Workflows: what the human can have done with a recording once its transcript is in the folder
 // (DECISIONS § Workflows). A workflow is the human's configuration (a name, a folder, the prompt
-// Claude Code is given), kept by the native host (native/host.ts) as files; its runner, code in
+// Codex is given), kept by the native host (native/host.ts) as files; its runner, code in
 // this repository (`runners/<id>/`), runs it outside the browser. The extension lists them, edits
 // them, starts one on a recording and follows the run. This file is the protocol between the two
 // and the words the pages use for a run; a workflow's run on a recording is still a "routine" in
@@ -28,9 +28,9 @@ export interface Workflow extends RoutineInfo {
   id: string;
   /** The runner that runs it (`runners/<runner>/`). */
   runner: string;
-  /** Where Claude Code works: an absolute path (`~/` is expanded when it is saved). */
+  /** Where Codex works: an absolute path (`~/` is expanded when it is saved). */
   folder: string;
-  /** What Claude Code is told, with `{{variables}}` (PROMPT_VARIABLES). */
+  /** What Codex is told, with `{{variables}}` (PROMPT_VARIABLES). */
   prompt: string;
   /**
    * The files as the host read them (a hash), sent back with a save: a save over files changed
@@ -47,7 +47,7 @@ export interface RunnerInfo {
   id: string;
   /** Its name in the editor's select. */
   label: string;
-  /** What it does around Claude Code. */
+  /** What it does around Codex. */
   description: string;
   /** What the workflow's folder is to it. */
   folderHint: string;
@@ -69,7 +69,7 @@ export const PROMPT_VARIABLES = [
   { name: 'date', means: 'the day it started: 2026-10-27' },
   { name: 'time', means: 'when it started: 14:02' },
   { name: 'participants', means: 'who was on the call, by the names each chose in Meet' },
-  { name: 'transcript', means: 'the transcript, a file Claude Code can read' },
+  { name: 'transcript', means: 'the transcript, a file Codex can read' },
   { name: 'folder', means: "the workflow's folder" },
   { name: 'workflow', means: "the workflow's name" },
 ] as const;

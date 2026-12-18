@@ -1,29 +1,17 @@
 // runners/index-in-notes-repo/run.sh as the supervisor runs it, against stand-ins for what it
-// talks to: the notes are a clone of a local bare origin; `claude` is a script that writes what the
+// talks to: the notes are a clone of a local bare origin; `codex` is a script that writes what the
 // agent would, its hand-over included.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
-
-const RUN_SH = path.join(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '../runners/index-in-notes-repo/run.sh',
-);
+import { fakeCodex, snapshot } from './runner-fixture.ts';
 const root = mkdtempSync(path.join(tmpdir(), 'rescribe-notes-repo-'));
 after(() => rmSync(root, { recursive: true, force: true }));
 
+const RUN_SH = snapshot(root, 'index-in-notes-repo');
 const NAME = '2026-11-04-acme';
 const PLACE = `meetings/transcripts/${NAME}.md`;
 const TRANSCRIPT = '# Ulf | Microsoft Teams\n\n2026-11-04 11:03\n\n**Ulf** [0:00]\n\nHej.\n';
@@ -31,18 +19,16 @@ const TRANSCRIPT = '# Ulf | Microsoft Teams\n\n2026-11-04 11:03\n\n**Ulf** [0:00
 const PROMPT = '- Follow playbooks/index-meeting.md, with "quotes" and $HOME left as they are.\n';
 const SUBJECT = 'notes 2026-11-04 acme: workshop dates';
 
-// The agent: a note, and the hand-over; FAKE_AGENT is a script of what else it does.
-const CLAUDE = `#!/bin/sh
-touch "$RESCRIBE_RUN_DIR/claude-ran"
-cat > "$RESCRIBE_RUN_DIR/seen-prompt"
-printf '%s\\n' "$@" > "$RESCRIBE_RUN_DIR/seen-args"
+// The agent: a note, and the hand-over; agent.sh is a script of what else it does.
+const CODEX = `
+cd "$RESCRIBE_RUN_DIR/notes"
 cp .rescribe/meta.json "$RESCRIBE_RUN_DIR/seen-meta.json"
 mkdir -p meetings/notes
 echo "# Notes" > meetings/notes/${NAME}.md
 echo "${PLACE}" > .rescribe/transcript-path
 echo "${SUBJECT}" > .rescribe/commit-message
 echo "${NAME}: workshop dates" > .rescribe/summary
-. "$FAKE_AGENT"
+. "$HOME/../agent.sh"
 `;
 
 interface Run {
@@ -107,8 +93,7 @@ function run(agent = '', { seed = {}, plainFolder }: Options = {}): Run {
   writeFileSync(path.join(t, 'agent.sh'), agent);
   writeFileSync(path.join(t, 'prompt.md'), PROMPT);
   mkdirSync(path.join(dir, 'recording'));
-  writeFileSync(path.join(bin, 'claude'), CLAUDE);
-  chmodSync(path.join(bin, 'claude'), 0o755);
+  fakeCodex(bin, CODEX);
 
   const r = spawnSync('/bin/zsh', [RUN_SH], {
     encoding: 'utf8',
@@ -120,7 +105,6 @@ function run(agent = '', { seed = {}, plainFolder }: Options = {}): Run {
       RESCRIBE_RUN_DIR: dir,
       RESCRIBE_RUN_ID: `test-${n}`,
       RESCRIBE_WORKFLOW: 'Index in notes',
-      FAKE_AGENT: path.join(t, 'agent.sh'),
     },
   });
   const out = `${r.stdout}${r.stderr}`;
@@ -148,11 +132,11 @@ test('the transcript is filed where the agent said, and the notes pushed to main
   assert.match(body, /^Indexed by Rescribe \(Index in notes, run test-\d+\)\.$/m);
   assert.equal(readFileSync(path.join(r.dir, 'summary.txt'), 'utf8'), `${NAME}: workshop dates\n`);
 
-  // Claude Code was given the workflow's prompt as it is, the meeting, and the host's copies to read.
+  // Codex was given the workflow's prompt as it is, the meeting, and the host's copies to read.
   assert.equal(readFileSync(path.join(r.dir, 'seen-prompt'), 'utf8'), PROMPT);
   assert.equal(readFileSync(path.join(r.dir, 'seen-meta.json'), 'utf8'), '{"participants":[]}');
-  const args = readFileSync(path.join(r.dir, 'seen-args'), 'utf8').split('\n');
-  assert.equal(args[args.indexOf('--add-dir') + 1], path.join(r.dir, 'recording'));
+  const sent = readFileSync(path.join(r.dir, 'seen-input'), 'utf8');
+  assert.ok(sent.includes(JSON.stringify(TRANSCRIPT)));
 
   // Nothing of the hand-over is pushed; it is kept in the run's directory. The worktree is gone and
   // the human's clone is fast-forwarded.
@@ -222,7 +206,7 @@ test('a place for the transcript outside the notes, hidden, or an agent instruct
     assert.equal(r.code, 1, `${place}: ${r.out}`);
     assert.match(
       r.last,
-      /^Claude Code gave no usable place for the transcript \(".*"\); the work is in /,
+      /^Codex gave no usable place for the transcript \(".*"\); the work is in /,
       place,
     );
     assert.equal(originMain(r), 'seed', place);
@@ -276,16 +260,16 @@ test('a stray file in the hand-over, or one new at the top of the notes, is name
   }
 });
 
-test('a folder that is not a git clone: the run stops before Claude Code starts', () => {
+test('a folder that is not a git clone: the run stops before Codex starts', () => {
   const r = run('', { plainFolder: true });
   assert.equal(r.code, 1, r.out);
   assert.match(r.last, /^.*\/notes is not a git clone; nothing was indexed$/);
-  assert.ok(!existsSync(path.join(r.dir, 'claude-ran')));
+  assert.ok(!existsSync(path.join(r.dir, 'codex-ran')));
 });
 
-test('Claude Code failing: the run stops and nothing is pushed', () => {
+test('Codex failing: the run stops and nothing is pushed', () => {
   const r = run('exit 1\n');
   assert.equal(r.code, 1, r.out);
-  assert.match(r.last, /^Claude Code exited with an error; see .*trace\.jsonl$/);
+  assert.match(r.last, /^Codex exited with an error; see .*trace\.jsonl$/);
   assert.equal(originMain(r), 'seed');
 });

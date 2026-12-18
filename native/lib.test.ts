@@ -38,12 +38,17 @@ test('a run id sorts by time, names the routine, and nothing else passes as one'
     assert.ok(!isRunId(bad), bad);
 });
 
-test("a routine's environment drops the API key, Claude Code's session and tmux, and finds the tools", () => {
+test("a routine's environment drops provider keys, CLI sessions and tmux, and finds the tools", () => {
   const env = routineEnv(
     {
       HOME: '/Users/u',
       PATH: '/usr/bin:/bin',
       ANTHROPIC_API_KEY: 'sk-ant-xxx',
+      OPENAI_API_KEY: 'test',
+      CODEX_API_KEY: 'test',
+      CODEX_THREAD_ID: 'parent',
+      CODEX_HOME: '/custom',
+      OPENAI_BASE_URL: 'https://example.org',
       CLAUDECODE: '1',
       CLAUDE_CODE_ENTRYPOINT: 'cli',
       SSH_AUTH_SOCK: '/tmp/agent',
@@ -53,6 +58,14 @@ test("a routine's environment drops the API key, Claude Code's session and tmux,
     { RESCRIBE_RUN_ID: 'r' },
   );
   assert.equal(env['ANTHROPIC_API_KEY'], undefined);
+  for (const key of [
+    'OPENAI_API_KEY',
+    'CODEX_API_KEY',
+    'CODEX_THREAD_ID',
+    'CODEX_HOME',
+    'OPENAI_BASE_URL',
+  ])
+    assert.equal(env[key], undefined);
   assert.equal(env['CLAUDECODE'], undefined);
   assert.equal(env['CLAUDE_CODE_ENTRYPOINT'], undefined);
   assert.equal(env['TMUX_PANE'], undefined);

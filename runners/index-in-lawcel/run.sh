@@ -5,14 +5,8 @@
 # RESCRIBE_FOLDER (the workflow's folder: the lawcel-knowledge clone) and RESCRIBE_PROMPT (the
 # workflow's prompt, filled in). The last line it prints is what the human reads when it fails.
 #
-# What was said on the call is not trusted: anyone on it can talk to the agent that reads it. So
-# Claude Code runs restricted to the five file tools (no shell, no web search, no messages to
-# other sessions, no MCP, no user settings; file tools confined to its working directory) in a
-# worktree of its own, with the meeting's files copied into it, and
-# only writes markdown. This script does everything else: the board read for it beforehand, the
-# transcript into place under the name the agent chose, the commit, the rebase and the push, the
-# check that it landed, and the cards it wrote filed as issues. The human's clone, which may be
-# mid-edit, is only fast-forwarded at the end.
+# Codex proposes edits in a fresh worktree through codex.ts. The script alone runs git and
+# network commands. Only fast-forward the original clone when nothing is in the way.
 setopt err_exit no_unset pipe_fail
 # Characters, not bytes, in a title's length: the browser starts the host with no locale at all.
 export LC_ALL=en_US.UTF-8
@@ -74,16 +68,13 @@ mkdir -p $box
 cp $RESCRIBE_RECORDING_DIR/transcript.md $RESCRIBE_RECORDING_DIR/meta.json $box/
 cp $RESCRIBE_RUN_DIR/board.md $RESCRIBE_RUN_DIR/assignable.tsv $box/
 
-say "claude -p (restricted) in $work, trace in $RESCRIBE_RUN_DIR/trace.jsonl"
+say "codex exec (read-only) in $work, trace in $RESCRIBE_RUN_DIR/trace.jsonl"
 cd $work
-# The prompt on stdin, not as an argument: one that starts with "-" would be taken for an option.
-claude -p --restricted --strict-mcp-config --tools Read,Write,Edit,Glob,Grep \
-  --add-dir $RESCRIBE_RUN_DIR/recording --permission-mode acceptEdits --model opus --output-format stream-json --verbose <$RESCRIBE_PROMPT >$RESCRIBE_RUN_DIR/trace.jsonl ||
-  fail "Claude Code exited with an error; see $RESCRIBE_RUN_DIR/trace.jsonl"
+node ${0:A:h}/codex.ts repo || exit 1
 
 name=$(first_line $box/name)
 [[ $name =~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}(-[a-z0-9]+)+$' ]] ||
-  fail "Claude Code gave no usable name (\"$name\"); the work is in $work"
+  fail "Codex gave no usable name (\"$name\"); the work is in $work"
 [[ -s meetings/notes/$name.md ]] || fail "No meetings/notes/$name.md was written; the work is in $work"
 
 # The hand-over. Nothing in it holds back the call's notes: what the script cannot file as it is, it
@@ -164,7 +155,7 @@ git add -A
 # files: settings, hooks, commands), is not the call's to write: put back as it is on origin/main
 # (the agent's version kept in the run's set-aside/) and named.
 for touched in ${(0)"$(git diff --cached --name-only -z)"}; do
-  if [[ /$touched == */.* || ${touched:t} == (CLAUDE.md|CLAUDE.local.md|AGENTS.md|GEMINI.md) ]]; then
+  if [[ /$touched == */.* || ${touched:t} == (CLAUDE.md|CLAUDE.local.md|AGENTS.md|AGENTS.override.md|GEMINI.md) ]]; then
     if [[ -f $touched ]]; then
       mkdir -p $RESCRIBE_RUN_DIR/set-aside/${touched:h}
       cp -p $touched $RESCRIBE_RUN_DIR/set-aside/$touched

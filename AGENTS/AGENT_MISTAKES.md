@@ -8,6 +8,10 @@ Format: `### YYYY-MM-DD · #<issue or PR> · <category>` then two or three sente
 
 ---
 
+### 2026-12-18 · #49 · progress checks sampled two views on one clock `[learned]`
+
+The browser test recorded the processing tab only when the recording row changed. It missed a microphone headline when the tab updated later, and missed a short file-writing step in the row between screenshots. Reproduced on the original test with tracing both on and off. `e2e/progress.spec.ts` now observes the row's running labels in the page and captures tab changes independently.
+
 ### 2026-10-27 · #42 · a path check compared strings the disk compares without case `[learned]`
 
 The workflow folder check resolved paths with `realpathSync`, which keeps the case it is given, and compared them case-sensitively, so `~/library/LaunchAgents` and a lowercase path into the clone's runners passed on the Mac's case-insensitive disk. A security check on paths must compare what the disk would open, not what was typed. Found by the adversarial review. Codified in `native/workflows.ts` `checkFolder` (`realpathSync.native`, comparisons without case), pinned by the case variants in `native/workflows.test.ts`.
