@@ -6,6 +6,13 @@ Agents queue entries here when their PR's behaviour cannot be exercised by the e
 
 ---
 
+### Notes published through a pull request
+
+**Trigger** — The first real call indexed in a clone with pull requests and transcript summaries enabled.
+**Steps** — Check the pull request linked from the recording. Compare the transcript below the horizontal rule with the recording's original. Follow the links from the meeting index to both files.
+**Success criteria** — The pull request merged into the intended private repository, the original is intact, and one indexed note captures what the call decided and left open.
+**On failure** — Check the run log, the pull request and the remote branch before retrying. A blocked merge leaves the worktree in the run directory.
+
 ### Headless Codex on a real indexing workflow
 
 **Trigger**: the first real call the human chooses to index with Codex in Brave.

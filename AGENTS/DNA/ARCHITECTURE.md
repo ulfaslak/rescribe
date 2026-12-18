@@ -136,7 +136,11 @@ rescribe/
                           commit, the push, checked, the cards filed as issues) and prompt.md
     index-in-notes-repo/  run.sh (a worktree of the workflow's folder, any git clone of notes,
                           Codex via codex.ts, then the transcript filed where the agent said,
-                          checked, the commit, the push, checked) and prompt.md
+                          checked, the commit, publication to main and verification) and prompt.md.
+                          Clone-local Git settings rescribe.pullRequest and rescribe.githubUser
+                          select a private GitHub repository and login for publication via PR.
+                          rescribe.transcriptSummary adds .rescribe/transcript-summary to the
+                          hand-over for a dated introduction above the unmodified transcript.
   e2e/                    Playwright: fixtures.ts (extension + fake media), helpers.ts (the app page,
                           the export folder, OPFS reads, polling a record, the toolbar click through
                           the service worker, the dialogs and the processing tab), privacy.ts
