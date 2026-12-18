@@ -6,6 +6,13 @@ Agents queue entries here when their PR's behaviour cannot be exercised by the e
 
 ---
 
+### Headless Codex on a real indexing workflow
+
+**Trigger**: the first real call the human chooses to index with Codex in Brave.
+**Steps**: read the row and its run log. Compare the transcript, meeting note and updates on the selected repository's main branch. For Lawcel, compare any cards with the meeting's action items.
+**Success criteria**: the row reports the correct outcome, the transcript and notes reached the intended repository, and any cards match the call and link the note.
+**On failure**: inspect the run's `log.txt`, `trace.jsonl` and `codex/` replies before retrying. Check for an existing push or cards first.
+
 ### Danish + English on a real Danish call in Brave
 
 **Trigger**: the Danish + English model merged and the extension reloaded at `brave://extensions`; the next Danish call recorded, or now with an old one: Re-run transcription on the 2026-11-19 09:52 Lawcel Weekly (its media is still in Rescribe).
@@ -16,7 +23,7 @@ Agents queue entries here when their PR's behaviour cannot be exercised by the e
 ### Agent prompts in an Index in Lawcel note
 
 **Trigger**: #45 merged (the human's Index in Lawcel prompt already has step 4); the next real call indexed in Lawcel that ends in agent work for a founder.
-**Steps**: open the pushed `meetings/notes/<name>.md` in lawcel-knowledge and the cards the run filed. Paste one prompt into a fresh Claude Code session in the repository it names.
+**Steps**: open the pushed `meetings/notes/<name>.md` in lawcel-knowledge and the cards the run filed. Paste one prompt into a fresh coding session in the repository it names.
 **Success criteria**: the note ends in `## Agent prompts`, one `###` per agent-shaped action item with who and which repository, the prompt in a code block; the session can start work from it without asking what the call meant; items no agent can do have no prompt; a card for a prompted item links to `#agent-prompts`. A call with no agent work has no section or an empty one.
 **On failure**: tighten step 4 in `~/.rescribe/workflows/index-in-lawcel/prompt.md` (no PR needed) and copy it to `runners/index-in-lawcel/prompt.md` in a PR.
 

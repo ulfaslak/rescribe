@@ -1,6 +1,6 @@
 // runners/index-in-lawcel/run.sh as the supervisor runs it, against stand-ins for what it talks
 // to: lawcel-knowledge is a clone whose origin, a GitHub repository that does not exist, git
-// rewrites to a local bare one; `claude` is a script that writes what the agent would; `gh` runs
+// rewrites to a local bare one; `codex` is a script that writes what the agent would; `gh` runs
 // the script's own jq programs over a list of issues, and records every issue it is asked to file.
 // Needs jq, as gh's --jq stand-in.
 import assert from 'node:assert/strict';
@@ -18,12 +18,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
-
-const RUN_SH = path.join(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '../runners/index-in-lawcel/run.sh',
-);
+import { fakeCodex, snapshot } from './runner-fixture.ts';
 const root = mkdtempSync(path.join(tmpdir(), 'rescribe-lawcel-'));
 after(() => rmSync(root, { recursive: true, force: true }));
 
@@ -31,6 +26,7 @@ const HAS_JQ = spawnSync('jq', ['--version']).status === 0;
 const it = (name: string, fn: () => void) =>
   test(name, { skip: HAS_JQ ? false : 'needs jq (brew install jq)' }, fn);
 
+const RUN_SH = snapshot(root, 'index-in-lawcel');
 const NAME = '2026-10-19-kenneth-ulf';
 // Not the founders' repository: if the stand-in for gh ever lost, the real one would find nothing.
 const REPO = 'rescribe-sandbox/none';
@@ -61,17 +57,15 @@ const ISSUES: Issue[] = [
 ];
 
 // The agent: a note, the hand-over, and whatever `cards` writes into .rescribe/cards.
-const CLAUDE = `#!/bin/sh
-touch "$RESCRIBE_RUN_DIR/claude-ran"
-cat > "$RESCRIBE_RUN_DIR/seen-prompt"
-printf '%s\\n' "$@" > "$RESCRIBE_RUN_DIR/seen-args"
+const CODEX = `
+cd "$RESCRIBE_RUN_DIR/lawcel-knowledge"
 cp .rescribe/board.md "$RESCRIBE_RUN_DIR/seen-board.md"
 cp .rescribe/assignable.tsv "$RESCRIBE_RUN_DIR/seen-assignable.tsv"
 echo "# Notes" > meetings/notes/${NAME}.md
 echo ${NAME} > .rescribe/name
 echo "notes 2026-10-19 kenneth ulf: pricing" > .rescribe/commit-message
 echo "${NAME}: pricing by buyer" > .rescribe/summary
-. "$FAKE_CARDS"
+. "$HOME/../cards.sh"
 `;
 
 // gh: the issues (FAKE_ISSUES) through whatever --jq program the script asks for, two people who
@@ -170,13 +164,12 @@ function run(
   writeFileSync(path.join(rec, 'transcript.md'), TRANSCRIPT);
   writeFileSync(path.join(rec, 'meta.json'), '{"participants":["Ulf","Kenneth Graupner"]}');
   writeFileSync(path.join(t, 'cards.sh'), cards);
-  // The workflow's prompt as the host fills it in, and the copies it makes for Claude Code.
+  // The workflow's prompt as the host fills it in, and the copies it makes for Codex.
   writeFileSync(path.join(t, 'prompt.md'), PROMPT);
   mkdirSync(path.join(dir, 'recording'));
   writeFileSync(path.join(t, 'issues.json'), JSON.stringify([...issues, ...ISSUES]));
-  writeFileSync(path.join(bin, 'claude'), CLAUDE);
+  fakeCodex(bin, CODEX);
   writeFileSync(path.join(bin, 'gh'), GH);
-  chmodSync(path.join(bin, 'claude'), 0o755);
   chmodSync(path.join(bin, 'gh'), 0o755);
 
   const r = spawnSync('/bin/zsh', [RUN_SH], {
@@ -188,7 +181,6 @@ function run(
       RESCRIBE_RECORDING_DIR: rec,
       RESCRIBE_RUN_DIR: dir,
       RESCRIBE_RUN_ID: `test-${n}`,
-      FAKE_CARDS: path.join(t, 'cards.sh'),
       FAKE_ISSUES: path.join(t, 'issues.json'),
       FAKE_REPO: localOrigin ? '' : REPO,
       FAKE_GH_DIR: created,
@@ -241,10 +233,10 @@ it('the cards are filed after the notes are on origin/main, each ending in where
     `${NAME}: pricing by buyer Cards: #101, #102.\n`,
   );
 
-  // Claude Code was given the workflow's prompt as it is, and the host's copies to read.
+  // Codex was given the workflow's prompt as it is, and the host's copies to read.
   assert.equal(readFileSync(path.join(r.dir, 'seen-prompt'), 'utf8'), PROMPT);
-  const args = readFileSync(path.join(r.dir, 'seen-args'), 'utf8').split('\n');
-  assert.equal(args[args.indexOf('--add-dir') + 1], path.join(r.dir, 'recording'));
+  const sent = readFileSync(path.join(r.dir, 'seen-input'), 'utf8');
+  assert.ok(sent.includes(JSON.stringify(TRANSCRIPT)));
 
   // gh was asked about the URL the notes are pushed to, git's rewrite applied.
   assert.equal(readFileSync(path.join(r.dir, '../repo-view-arg'), 'utf8').trim(), r.origin);
@@ -374,7 +366,7 @@ it('a title or a body too long is cut, and a title takes its first line that is 
   assert.ok(f.body.startsWith(`${'b'.repeat(1999)}…\n\n_From the call `), f.body.slice(1990, 2010));
 });
 
-it('gh cannot tell the repository, or cannot read the board: the run stops before Claude Code starts', () => {
+it('gh cannot tell the repository, or cannot read the board: the run stops before Codex starts', () => {
   for (const [env, reason] of [
     [
       { FAKE_GH_DOWN: '1' },
@@ -388,7 +380,7 @@ it('gh cannot tell the repository, or cannot read the board: the run stops befor
     const r = run(card(1, 'Never', 'x'), { env });
     assert.equal(r.code, 1, r.out);
     assert.match(r.last, reason);
-    assert.ok(!existsSync(path.join(r.dir, 'claude-ran')));
+    assert.ok(!existsSync(path.join(r.dir, 'codex-ran')));
     assert.ok(!existsSync(path.join(r.dir, 'lawcel-knowledge')), 'no worktree made');
     assert.equal(originMain(r), 'seed');
   }
@@ -484,14 +476,14 @@ it('a title is measured in characters, not bytes, though the browser gives the h
   assert.equal(r.filed[0]?.args[r.filed[0].args.indexOf('--title') + 1], title);
 });
 
-it('a clone gh does not take for a GitHub repository: the run stops before Claude Code starts, and files nothing', () => {
+it('a clone gh does not take for a GitHub repository: the run stops before Codex starts, and files nothing', () => {
   const r = run(card(1, 'Never', 'x'), { localOrigin: true });
   assert.equal(r.code, 1, r.out);
   assert.match(
     r.last,
     /^gh could not tell which GitHub repository .*lawcel-knowledge pushes to \(".*origin\.git"; gh auth status\); nothing was indexed$/,
   );
-  assert.ok(!existsSync(path.join(r.dir, 'claude-ran')));
+  assert.ok(!existsSync(path.join(r.dir, 'codex-ran')));
   assert.equal(r.filed.length, 0);
 });
 

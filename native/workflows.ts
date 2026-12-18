@@ -95,7 +95,7 @@ export function listRunners(dir: string): Runner[] {
         id,
         label,
         description: str(spec['description']) ?? '',
-        folderHint: str(spec['folder']) ?? 'Where Claude Code works.',
+        folderHint: str(spec['folder']) ?? 'Where Codex works.',
         ...(defaultFolder ? { defaultFolder } : {}),
         prompt,
         ...(before !== undefined ? { before } : {}),
@@ -217,7 +217,8 @@ function readStored(dir: string): Read {
   return {
     label,
     ...(description ? { description } : {}),
-    runner,
+    // Workflows saved before the switch to Codex keep their id, prompt and version.
+    runner: runner === 'claude' ? 'codex' : runner,
     folder,
     createdAt: typeof stored['createdAt'] === 'number' ? stored['createdAt'] : 0,
     updatedAt: typeof stored['updatedAt'] === 'number' ? stored['updatedAt'] : 0,
@@ -328,7 +329,7 @@ const within = (dir: string, parent: string): boolean =>
   same(dir, parent) || dir.toLowerCase().startsWith(parent.toLowerCase() + path.sep);
 
 /**
- * The folder a workflow's Claude Code may read and write, checked, as an absolute path without
+ * The folder a workflow's Codex may read and write, checked, as an absolute path without
  * symlinks; throws with a sentence for the human. What was said on a call can steer that agent, so
  * the folder is where it can do harm, and these are refused: anything not inside the home folder,
  * the home folder itself, a hidden folder at its top (`.ssh`, `.claude`, `.config`, `.local`, which
@@ -338,7 +339,7 @@ const within = (dir: string, parent: string): boolean =>
  */
 export function checkFolder(folder: string, rules: FolderRules): string {
   const given = expandHome(folder.trim(), rules.home);
-  if (!given) throw new Error('Name the folder Claude Code works in.');
+  if (!given) throw new Error('Name the folder Codex works in.');
   if (!path.isAbsolute(given))
     throw new Error(`The folder must be a full path, like ~/Documents/notes, not "${folder}".`);
   let stat;
@@ -420,7 +421,7 @@ export function saveWorkflow(
     throw new Error(`There is no runner "${w.runner}" in this Rescribe.`);
   const folder = checkFolder(typeof w.folder === 'string' ? w.folder : '', rules);
   const prompt = typeof w.prompt === 'string' ? w.prompt : '';
-  if (!prompt.trim()) throw new Error('Write the prompt Claude Code is given.');
+  if (!prompt.trim()) throw new Error('Write the prompt Codex is given.');
   if (prompt.length > MAX_PROMPT)
     throw new Error(`The prompt is longer than ${MAX_PROMPT} characters.`);
   const root = workflowsDir(p);
@@ -478,5 +479,6 @@ export function deleteWorkflow(p: Paths, id: string, now = new Date()): void {
 /** A runner's directory copied for one run: a shell reads its script as it goes, so a pull must not change it under a run. */
 export function copyRunner(r: Runner, to: string): string {
   cpSync(r.dir, to, { recursive: true });
+  cpSync(path.join(REPO, 'native/codex.ts'), path.join(to, 'codex.ts'));
   return path.join(to, path.basename(r.script));
 }

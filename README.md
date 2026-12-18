@@ -1,6 +1,6 @@
 # Rescribe
 
-Record a Google Meet call, a Teams call, a tab, a window or your whole screen from Chrome, and get two files in a folder of your choosing: the video and a transcript that says who said what. Nothing leaves your machine. Speech recognition runs in the browser on your GPU.
+Record a Google Meet call, a Teams call, a tab, a window or your whole screen from Chrome, and get two files in a folder of your choosing: the video and a transcript that says who said what. Recording and speech recognition run locally in the browser. Optional workflows send the transcript and relevant notes to Codex through your ChatGPT account.
 
 ## Install
 
@@ -14,7 +14,7 @@ The first transcription downloads the speech model once (about 650 MB, from hugg
 
 ## Use
 
-- **Record a call:** open the Meet tab, click the Rescribe button (or press `Alt+Shift+R`). The badge shows `REC` and you stay in the call. To finish, click the button again: a small window asks what should happen to the recording. **Save** puts it in the folder from Settings and transcribes it; a workflow, such as **Index in Lawcel**, does the same and then hands the transcript to Claude Code (below); **Discard** (click it twice) deletes it without writing anything; Escape keeps recording. Leaving the call opens the same window while the recording goes on, so rejoining loses nothing.
+- **Record a call:** open the Meet tab, click the Rescribe button (or press `Alt+Shift+R`). The badge shows `REC` and you stay in the call. To finish, click the button again: a small window asks what should happen to the recording. **Save** puts it in the folder from Settings and transcribes it; a workflow, such as **Index in Lawcel**, does the same and then hands the transcript to Codex (below); **Discard** (click it twice) deletes it without writing anything; Escape keeps recording. Leaving the call opens the same window while the recording goes on, so rejoining loses nothing.
 - **Record a screen or window:** open the Rescribe tab and press **Record screen…**, then pick what to share in Chrome's dialog. Stop in the Rescribe tab saves in one click. Ending the share from Chrome's bar leaves the recording waiting: the window opens, the badge says `SAVE`, and the recording's row in the Rescribe tab offers the same choices until you make one.
 - **Microphone:** on by default (Settings); the checkbox in the Record section decides per recording.
 
@@ -26,13 +26,17 @@ A recording that could not be saved to the folder (after a browser restart Chrom
 
 ## Workflows
 
-A workflow is what happens to a recording after its transcript is in the folder: a prompt you write, given to Claude Code (headless, on your subscription). Pick one in the window at the end of the recording, or later with **Run workflow…** on the recording's row. It runs outside the browser, so you can close Rescribe while it works; a notification says when it is done, and the row shows how it went and where its log is.
+Workflows use the [Codex CLI](https://developers.openai.com/codex/cli/) in headless mode. Install it and run `codex login` with ChatGPT. Rescribe checks that login before each workflow and refuses API-key sign-ins. Plain **Save** needs no Codex account.
 
-Make and change them under **Workflows** in the Rescribe tab: a name, a line about it, the folder Claude Code works in, and the prompt. Click a variable (`{{title}}`, `{{date}}`, `{{time}}`, `{{participants}}`, `{{transcript}}`, `{{folder}}`, `{{workflow}}`) to put it in the prompt; it is filled in when the workflow runs. A workflow runs with one of two runners:
+A workflow gives Codex your prompt and a copy of the transcript. Pick one in the window at the end of the recording, or later with **Run workflow…** on the recording's row. It runs outside the browser, so you can close Rescribe while it works; a notification says when it is done, and the row shows how it went and where its log is.
 
-- **Claude Code in a folder**: Claude Code reads the transcript and reads and writes files in the folder, nothing else (no shell, no web), and says in a line what it did. Choose a folder of notes, not one with code or keys: anyone on the call could try to steer it, and Rescribe refuses folders that hold keys, settings or Rescribe's own files.
-- **Index in Lawcel**: Claude Code copies the transcript into `lawcel-knowledge/meetings/transcripts/<date>-<names>.md`, writes the meeting's note, updates the CRM, decisions, questions and reminders, and pushes to `main`; the call's action items become cards on the founders' board. Rescribe starts with this one workflow.
-- **Index in a notes repo**: the same for any git repository of notes, without the board. Claude Code works in a worktree of it, follows its `CLAUDE.md` and your prompt, and says where the transcript goes; the script files it there (never over another meeting's transcript), commits and pushes to `main`. Point a workflow of it at your clone, and say in its prompt how your notes are kept, or which playbook in them to follow.
+Make and change them under **Workflows** in the Rescribe tab: a name, a line about it, the folder Codex works in, and the prompt. Click a variable (`{{title}}`, `{{date}}`, `{{time}}`, `{{participants}}`, `{{transcript}}`, `{{folder}}`, `{{workflow}}`) to put it in the prompt; it is filled in when the workflow runs. A workflow runs with one of three runners:
+
+- **Codex in a folder**: Codex uses the transcript to propose edits to notes in the folder. Rescribe checks the file paths, applies the edits and shows a one-line summary. Choose a notes folder free of keys and executable code. People on the call can influence what the model writes.
+- **Index in Lawcel**: The runner copies the transcript into `lawcel-knowledge/meetings/transcripts/<date>-<names>.md`, writes the meeting's note, updates the CRM, decisions, questions and reminders, and pushes to `main`; the call's action items become cards on the founders' board. Rescribe starts with this one workflow.
+- **Index in a notes repo**: the same for any git repository of notes, without the board. Codex works in a worktree of it, follows its `AGENTS.md` or `CLAUDE.md` and your prompt, and says where the transcript goes; the script files it there (never over another meeting's transcript), commits and pushes to `main`. Point a workflow of it at your clone, and say in its prompt how your notes are kept, or which playbook in them to follow.
+
+Saved workflows keep their prompts and folders, including those previously set to Claude Code. The next run uses Codex.
 
 The workflows are files in `~/.rescribe/workflows/<id>/` (`workflow.json`, `prompt.md`); a deleted one goes to `.trash/` there. The runners are code in `runners/` (see `runners/README.md`).
 

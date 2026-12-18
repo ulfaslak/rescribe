@@ -142,14 +142,14 @@ function runRoutine(req: Extract<HostRequest, { type: 'run-routine' }>): HostRes
   // The run gets a copy of the runner: a shell reads its script as it goes, so a pull in the
   // clone that changes run.sh under a run would have it carry on with the new file's bytes.
   const script = copyRunner(runner, path.join(dir, 'runner'));
-  // The recording's files Claude Code reads are copies: nothing a run does reaches the folder
+  // The recording's files Codex reads are copies: nothing a run does reaches the folder
   // that is the recording's archive.
   const inbox = path.join(dir, 'recording');
   mkdirSync(inbox);
   for (const name of ['transcript.md', 'meta.json', 'transcript.json'])
     if (existsSync(path.join(recordingDir, name)))
       copyFileSync(path.join(recordingDir, name), path.join(inbox, name));
-  // The prompt as Claude Code gets it: the runner's before, the workflow's, the runner's after.
+  // The prompt as Codex gets it: the runner's before, the workflow's, the runner's after.
   const values = promptValues(inbox, req.recording.title, folder, workflow.label);
   const prompt = path.join(dir, 'prompt.md');
   writeFileSync(

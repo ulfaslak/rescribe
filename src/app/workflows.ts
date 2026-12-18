@@ -1,7 +1,7 @@
 // The Workflows section of the app tab (DECISIONS § Workflows): the workflows the native host
 // keeps (`~/.rescribe/workflows/`), each with Edit and Delete, and New workflow. The editor, one
 // at a time, stands in for the workflow's row (a new one at the top): its name, its one line, the
-// runner, the folder, and the prompt Claude Code is given, with the variables it can use and what
+// runner, the folder, and the prompt Codex is given, with the variables it can use and what
 // the runner puts around it. A save or a delete goes to the host, which checks it; then the list
 // is asked again and `onChange` lets the rows' pickers and the stop dialog's list catch up.
 import {
@@ -204,7 +204,7 @@ function textInput(name: string, value: string, max: number): HTMLInputElement {
   return input;
 }
 
-/** What the runner puts around the prompt, shown as it is: Claude Code gets all of it. */
+/** What the runner puts around the prompt, shown as it is: Codex gets all of it. */
 function wrapping(r: RunnerInfo | undefined): HTMLDetailsElement | undefined {
   if (!r?.before && !r?.after) return undefined;
   const details = el('details', 'wrap');

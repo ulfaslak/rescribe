@@ -1,0 +1,7 @@
+{
+  "label": "Codex in a folder",
+  "description": "Codex works in the folder with the transcript to read: it reads and edits notes there, then says in a line what it did.",
+  "folder": "Where Codex works. It can read and change notes there, so choose a folder of notes, not one with code or keys.",
+  "order": 10,
+  "timeoutMinutes": 30
+}
