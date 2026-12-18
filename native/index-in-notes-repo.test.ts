@@ -46,9 +46,11 @@ interface Options {
   seed?: Record<string, string>;
   /** Not a git clone at all. */
   plainFolder?: boolean;
+  config?: Record<string, string>;
+  github?: 'merge' | 'blocked' | 'queued' | 'wrong-repo';
 }
 
-function run(agent = '', { seed = {}, plainFolder }: Options = {}): Run {
+function run(agent = '', { seed = {}, plainFolder, config = {}, github }: Options = {}): Run {
   const t = path.join(root, `t${++n}`);
   const [bin, home, rec, dir] = ['bin', 'home', 'rec', 'run'].map((d) => {
     mkdirSync(path.join(t, d), { recursive: true });
@@ -86,8 +88,43 @@ function run(agent = '', { seed = {}, plainFolder }: Options = {}): Run {
     git('-C', repo, 'add', '-A');
     git('-C', repo, 'commit', '--quiet', '-m', 'seed');
     git('-C', repo, 'push', '--quiet', 'origin', 'HEAD:main');
+    for (const [key, value] of Object.entries(config))
+      git('-C', repo, 'config', '--local', 'rescribe.' + key, value);
   }
 
+  // No real GitHub access. A successful merge moves main to the exact branch sent to the PR.
+  writeFileSync(
+    path.join(bin, 'gh'),
+    `#!/bin/sh
+set -eu
+case "$1 $2" in
+  "auth token")
+    [ "$*" = "auth token --hostname github.com --user test-user" ] || exit 1
+    echo test-only
+    exit ;;
+esac
+[ "$GH_TOKEN" = test-only ]
+case "$1 $2" in
+  "repo view")
+    [ "$3" = "$ORIGIN" ]
+    if [ "$GITHUB" = wrong-repo ]; then echo elsewhere/notes; else echo team/notes; fi ;;
+  "pr create")
+    [ "$(git --git-dir="$ORIGIN" log -1 --format=%s main)" = seed ]
+    [ "$(git --git-dir="$ORIGIN" rev-parse "refs/heads/rescribe/$RESCRIBE_RUN_ID")" = "$(git rev-parse HEAD)" ]
+    echo "$*" > "$RESCRIBE_RUN_DIR/create"
+    echo https://github.com/team/notes/pull/42 ;;
+  "pr merge")
+    echo "$*" > "$RESCRIBE_RUN_DIR/merge"
+    case "$GITHUB" in
+      merge) git --git-dir="$ORIGIN" update-ref refs/heads/main "$(git rev-parse HEAD)" ;;
+      queued) exit 0 ;;
+      *) exit 1 ;;
+    esac ;;
+  *) exit 1 ;;
+esac
+`,
+    { mode: 0o755 },
+  );
   writeFileSync(path.join(rec, 'transcript.md'), TRANSCRIPT);
   writeFileSync(path.join(rec, 'meta.json'), '{"participants":[]}');
   writeFileSync(path.join(t, 'agent.sh'), agent);
@@ -105,6 +142,8 @@ function run(agent = '', { seed = {}, plainFolder }: Options = {}): Run {
       RESCRIBE_RUN_DIR: dir,
       RESCRIBE_RUN_ID: `test-${n}`,
       RESCRIBE_WORKFLOW: 'Index in notes',
+      ORIGIN: origin,
+      GITHUB: github ?? '',
     },
   });
   const out = `${r.stdout}${r.stderr}`;
@@ -165,6 +204,75 @@ test('a meeting indexed again with nothing new pushes nothing, and is done', () 
   assert.equal(r.last, 'Nothing new to push');
   assert.equal(originMain(r), 'seed');
   assert.ok(!existsSync(path.join(r.dir, 'notes')), 'the worktree is removed');
+});
+
+const review = { pullRequest: 'team/notes', githubUser: 'test-user' };
+const bullets = '- The team chose a date.\n- Invitations are still open.\n';
+// Exercise the real adapter's write checks as well as the shell script.
+const withSummary = `cat > "$result" <<'JSON'
+${JSON.stringify({
+  read: [],
+  changes: [{ path: '.rescribe/transcript-summary', before: '', after: bullets }],
+  error: '',
+})}
+JSON
+`;
+
+test('a private notes clone can publish by pull request with a dated summary above the intact original', () => {
+  const r = run(withSummary, {
+    config: { ...review, transcriptSummary: 'true' },
+    github: 'merge',
+  });
+  assert.equal(r.code, 0, r.out);
+  const prompt = readFileSync(path.join(r.dir, 'seen-prompt'), 'utf8');
+  assert.match(prompt, /This clone requires a transcript summary/);
+  assert.match(prompt, /publish via a pull request in team\/notes/);
+  const create = readFileSync(path.join(r.dir, 'create'), 'utf8');
+  assert.match(create, /--repo team\/notes --base main --head rescribe\/test-\d+/);
+  const merge = readFileSync(path.join(r.dir, 'merge'), 'utf8');
+  assert.match(merge, /--merge --match-head-commit [0-9a-f]{40}/);
+  assert.doesNotMatch(merge, /--admin/);
+  assert.equal(originMain(r), SUBJECT);
+  const filed = onMain(r, PLACE).stdout;
+  assert.match(filed, /^# Meeting transcript\n\n## Summary\n\n_Checked \d{4}-\d{2}-\d{2}\._\n\n/);
+  assert.ok(filed.endsWith(bullets + '\n---\n\n' + TRANSCRIPT));
+  assert.equal(readFileSync(path.join(r.repo, PLACE), 'utf8'), filed);
+  assert.match(readFileSync(path.join(r.dir, 'summary.txt'), 'utf8'), /team\/notes\/pull\/42/);
+  assert.doesNotMatch(r.out, /test-only/);
+});
+
+test('a pull request must reach main, with no direct push on a mismatch, refusal or pending merge', () => {
+  for (const [key, value] of Object.entries(review)) {
+    const r = run('', { config: { [key]: value } });
+    assert.equal(r.code, 1, r.out);
+    assert.equal(originMain(r), 'seed');
+    assert.ok(!existsSync(path.join(r.dir, 'codex-ran')));
+  }
+  for (const github of ['wrong-repo', 'blocked', 'queued'] as const) {
+    const r = run('', { config: review, github });
+    assert.equal(r.code, 1, r.out);
+    assert.equal(originMain(r), 'seed');
+    if (github === 'wrong-repo') assert.ok(!existsSync(path.join(r.dir, 'codex-ran')));
+    else assert.match(r.last, /https:\/\/github.com\/team\/notes\/pull\/42/);
+  }
+});
+
+test('required transcript summaries cannot be missing or malformed, and retries compare the source header', () => {
+  const config = { transcriptSummary: 'true' };
+  for (const agent of ['', 'echo bad > .rescribe/transcript-summary']) {
+    const r = run(agent, { config });
+    assert.equal(r.code, 1, r.out);
+    assert.equal(originMain(r), 'seed');
+  }
+  const first = run(withSummary, { config });
+  assert.equal(first.code, 0, first.out);
+  const filed = onMain(first, PLACE).stdout;
+  const same = run(withSummary, { config, seed: { [PLACE]: filed.replace('Hej.', 'Hey.') } });
+  assert.equal(same.code, 0, same.out);
+  assert.equal(onMain(same, PLACE).stdout, filed);
+  const other = run(withSummary, { config, seed: { [PLACE]: filed.replace('11:03', '11:04') } });
+  assert.equal(other.code, 1, other.out);
+  assert.equal(originMain(other), 'seed');
 });
 
 test('the same meeting transcribed again replaces its transcript', () => {

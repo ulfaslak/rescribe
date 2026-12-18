@@ -42,6 +42,11 @@ Index in Lawcel without the board, for any git repository of notes whose origin 
 
 It needs `codex` signed in with ChatGPT and the clone's push to work without a prompt.
 
+Two optional settings apply to all **Index in a notes repo** workflows using the same clone. Set them in that clone and repeat after cloning again.
+
+- To publish through a pull request, run `git config --local rescribe.pullRequest OWNER/REPO` and `git config --local rescribe.githubUser LOGIN`. Sign in to that account with `gh`. The runner checks that origin fetches from and pushes to the named private GitHub repository. It pushes the run branch, opens a pull request and requests a normal merge of the exact commit. If GitHub blocks the merge or the commit has yet to reach `origin/main`, the run reports the link and keeps the worktree. There is no fallback push to main. Check the pull request before retrying.
+- To put a dated summary above the original transcript, run `git config --local rescribe.transcriptSummary true`. The runner asks Codex for 2–6 bullets in `.rescribe/transcript-summary` and stops before publishing if they are missing or malformed. It adds the date and a horizontal rule, then appends the original bytes. Repeat runs compare the original meeting title and start below the rule.
+
 ## index-in-lawcel
 
 Files the transcript as `lawcel-knowledge/meetings/transcripts/<date>-<names>.md`, writes the meeting note and updates the CRM, decisions, questions and reminders there, pushes to `main`, and files the call's action items as cards on the founders' board ([Project management](https://github.com/orgs/Lawcel/projects/2)).

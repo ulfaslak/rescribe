@@ -52,7 +52,7 @@ type Reply = { read: string[]; changes: Change[]; error: string };
 
 const steering = /^(agents(?:\.override)?|claude(?:\.local)?|gemini)\.md$/i;
 const handover =
-  /^(summary|name|commit-message|transcript-path|cards\/[0-9]+\/(title|body\.md|assignees))$/;
+  /^(summary|name|commit-message|transcript-path|transcript-summary|cards\/[0-9]+\/(title|body\.md|assignees))$/;
 const input = /^(transcript\.md|transcript\.json|meta\.json|board\.md|assignable\.tsv)$/;
 
 // Check each component, including dangling links and the parents of a file yet to be made.

@@ -34,7 +34,7 @@ Make and change them under **Workflows** in the Rescribe tab: a name, a line abo
 
 - **Codex in a folder**: Codex uses the transcript to propose edits to notes in the folder. Rescribe checks the file paths, applies the edits and shows a one-line summary. Choose a notes folder free of keys and executable code. People on the call can influence what the model writes.
 - **Index in Lawcel**: The runner copies the transcript into `lawcel-knowledge/meetings/transcripts/<date>-<names>.md`, writes the meeting's note, updates the CRM, decisions, questions and reminders, and pushes to `main`; the call's action items become cards on the founders' board. Rescribe starts with this one workflow.
-- **Index in a notes repo**: the same for any git repository of notes, without the board. Codex works in a worktree of it, follows its `AGENTS.md` or `CLAUDE.md` and your prompt, and says where the transcript goes; the script files it there (never over another meeting's transcript), commits and pushes to `main`. Point a workflow of it at your clone, and say in its prompt how your notes are kept, or which playbook in them to follow.
+- **Index in a notes repo** works in a separate worktree of your notes. Codex follows the repository's `AGENTS.md` or `CLAUDE.md` and your prompt. The script files the transcript, checks for a different meeting at the same path and publishes to `main`. By default it pushes directly and keeps the original transcript file unchanged. A clone can [opt into pull requests and dated transcript summaries](runners/README.md#index-in-a-notes-repo).
 
 Saved workflows keep their prompts and folders, including those previously set to Claude Code. The next run uses Codex.
 
